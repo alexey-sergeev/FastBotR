@@ -1,10 +1,10 @@
-#define API_URL "....???...."
+#define API_URL "........"
 
 #define API_PORT "443"
 
 #include <FastBotR.h>
 
-FastBotR bot("....???....");
+FastBotR bot("........");
 
 
 # FastBot
