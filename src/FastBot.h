@@ -153,24 +153,25 @@
 #endif
 
 // ================================
-class FastBot {
+class FastBotR {
    public:
     // инициализация (токен, макс кол-во сообщений на запрос, макс символов, период)
-    FastBot(String token = "", uint16_t limit = 10, uint16_t ovf = 0, uint16_t period = 3600) {
+    FastBotR(String token = "", uint16_t limit = 10, uint16_t ovf = 0, uint16_t period = 3600) {
         _http = new HTTPClient;
         _token.reserve(46);
         chatIDs.reserve(10);
         _token = token;
         _limit = limit;
-        (void)ovf;
+        _ovf = ovf;
         _prd = period;
 #if !defined(FB_DYNAMIC) && defined(ESP8266)
         setBufferSizes(512, 512);
         client.setInsecure();
 #endif
+        _api_port = atoi(API_PORT);
     }
 
-    ~FastBot() {
+    ~FastBotR() {
         if (_http) delete _http;
     }
 
@@ -668,7 +669,7 @@ class FastBot {
         req += F("&reply_markup={\"keyboard\":[[\"");
         FB_Parser t;
         while (t.parseNT(str)) {
-            FB_urlencode(t.str, req);
+            req += t.str;
             if (t.div == '\t') req += F("\",\"");
             else if (t.div == '\n') req += F("\"],[\"");
         }
@@ -935,7 +936,8 @@ class FastBot {
 
     // ============================ MULTIPART SEND ============================
     bool _multipartSend(FB_SECURE_CLIENT& client, uint32_t length, FB_FileType type, const String& name, const String& id) {
-        if (!client.connect("api.telegram.org", 443)) return 0;
+        // if (!client.connect("api.telegram.org", 443)) return 0;
+        if (!client.connect(API_URL, _api_port)) return 0;
         String startReq;
         startReq += F(
             "--FAST_BOT"
@@ -965,7 +967,9 @@ class FastBot {
         client.print(F("?chat_id="));
         client.print(id);
         client.println(F(" HTTP/1.1"));
-        client.println(F("Host: api.telegram.org"));
+        // client.println(F("Host: api.telegram.org"));
+        client.print(F("Host: "));
+        client.println(F(API_URL));
         client.println(F("User-Agent: esp"));
         client.println(F("Accept: */*"));
         client.print(F("Content-Length: "));
@@ -981,7 +985,8 @@ class FastBot {
 
     // ============================ MULTIPART EDIT ============================
     bool _multipartEdit(FB_SECURE_CLIENT& client, uint32_t length, FB_FileType type, const String& name, uint32_t msgid, const String& id) {
-        if (!client.connect("api.telegram.org", 443)) return 0;
+        // if (!client.connect("api.telegram.org", 443)) return 0;
+        if (!client.connect(API_URL, _api_port)) return 0;
         String startReq;
         uint16_t rndName = random(0xFFFF);
         startReq += F(
@@ -1011,7 +1016,9 @@ class FastBot {
         client.print(rndName);
         client.print(F("\"}"));
         client.println(F(" HTTP/1.1"));
-        client.println(F("Host: api.telegram.org"));
+        // client.println(F("Host: api.telegram.org"));
+        client.print(F("Host: "));
+        client.println(F(API_URL));
         client.println(F("User-Agent: esp"));
         client.println(F("Accept: */*"));
         client.print(F("Content-Length: "));
@@ -1122,7 +1129,12 @@ class FastBot {
     // ================ BUILDER ===============
     void _addToken(String& s) {
         s.reserve(150);
-        s += F("https://api.telegram.org/bot");
+        // s += F("https://api.telegram.org/bot");
+        s += F("https://");
+        s += F(API_URL);
+        s += F(":");
+        s += F(API_PORT);
+        s += F("/bot");
         s += _token;
     }
     void _addMsgID(String& s, const int32_t& id) {
@@ -1161,7 +1173,7 @@ class FastBot {
 
     void _addInlineButton(String& str, const String& text, const String& cbck) {
         str += F("\"text\":\"");
-        FB_urlencode(text, str);
+        str += text;
         if (cbck.startsWith(F("http"))) str += F("\",\"url\":\"");
         else str += F("\",\"callback_data\":\"");
         str += cbck;
@@ -1358,7 +1370,12 @@ class FastBot {
             _lastUpd = millis();
         }
         if (_file_ptr && find(answ, buf, st, F("\"file_path\":\""), '\"', answ.length())) {
-            *_file_ptr = F("https://api.telegram.org/file/bot");
+            // *_file_ptr = F("https://api.telegram.org/file/bot");
+            *_file_ptr = F("https://");
+            *_file_ptr += F(API_URL);
+            *_file_ptr += F(":");
+            *_file_ptr += F("API_PORT");
+            *_file_ptr += F("/file/bot");
             *_file_ptr += _token;
             *_file_ptr += '/';
             *_file_ptr += buf;
@@ -1380,7 +1397,7 @@ class FastBot {
     String* _file_ptr = nullptr;
     String* _query_ptr = nullptr;
     String _my_desc;
-    uint16_t _prd, _limit;
+    uint16_t _ovf, _prd, _limit;
     int32_t ID = 0;
     uint32_t tmr = 0;
     bool _incr = true;
@@ -1394,5 +1411,8 @@ class FastBot {
 
     uint32_t _unix = 0;
     uint32_t _lastUpd = 0;
+    
+    uint16_t _api_port;
+
 };
 #endif
